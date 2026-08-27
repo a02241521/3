@@ -1,0 +1,383 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>坦克大战 · 科技风暴 Tech Storm Tank</title>
+<style>
+  :root{
+    --cyan:#00F0FF; --magenta:#FF2EC4; --purple:#8B5CF6; --yellow:#FFD60A;
+    --red:#FF2E2E; --green:#2EFF8A; --bg:#0A0E1A; --panel:rgba(12,20,40,.86);
+    --border:rgba(0,240,255,.35);
+  }
+  *{box-sizing:border-box; margin:0; padding:0;}
+  html,body{width:100%; height:100%; background:#04060d; overflow:hidden;
+    font-family:"Orbitron","Segoe UI","Microsoft YaHei",system-ui,sans-serif; color:#EAF6FF;
+    -webkit-user-select:none; user-select:none;}
+  body{display:block;}
+
+  #wrap{position:fixed; left:0; top:0; width:1280px; height:720px; overflow:hidden; transform-origin:0 0;
+    background:radial-gradient(1200px 700px at 50% 40%, #0c1a33 0%, #05070f 70%);}
+  canvas#game{position:absolute; inset:0; display:block;}
+
+  .screen{position:absolute; inset:0; display:none; flex-direction:column;
+    align-items:center; justify-content:center; z-index:20;
+    background:rgba(4,6,13,.80); backdrop-filter: blur(4px); text-align:center;}
+  .screen.active{display:flex;}
+
+  .neon-title{font-size:64px; font-weight:900; letter-spacing:4px; margin-bottom:6px;
+    background:linear-gradient(90deg,#00ffff,#8b5cf6,#ec4899,#00ffff);
+    background-size:200% 100%; -webkit-background-clip:text; background-clip:text;
+    color:transparent; animation:flow 4s linear infinite, titleGlow 2.4s ease-in-out infinite; text-shadow:0 0 30px rgba(0,240,255,.4);}
+  @keyframes flow{to{background-position:200% 0;}}
+  .subtitle{font-size:16px; color:#9fb6d9; letter-spacing:6px; margin-bottom:26px;}
+
+  .btn{display:block; min-width:260px; padding:13px 24px; margin:8px; font-size:18px;
+    letter-spacing:2px; color:#EAF6FF; cursor:pointer; border:1px solid var(--border);
+    background:linear-gradient(180deg, rgba(0,240,255,.08), rgba(139,92,246,.10));
+    border-radius:6px; transition:.15s; font-family:inherit;}
+  .btn:hover{color:#fff; border-color:var(--cyan); box-shadow:0 0 18px rgba(0,240,255,.55);
+    transform:scale(1.03); text-shadow:0 0 8px #fff;}
+  .btn:active{transform:scale(.97);}
+  .btn.small{min-width:120px; padding:9px 14px; font-size:14px; display:inline-block;}
+  .btn.danger{border-color:rgba(255,46,46,.5);}
+  .btn.danger:hover{border-color:var(--red); box-shadow:0 0 18px rgba(255,46,46,.55);}
+  .row{display:flex; gap:10px; align-items:center; justify-content:center; flex-wrap:wrap;}
+  .panel{background:var(--panel); border:1px solid var(--border); border-radius:10px;
+    padding:18px 22px; max-width:780px; max-height:570px; overflow:auto; text-align:left;
+    box-shadow:0 0 40px rgba(0,240,255,.12);}
+  .panel h2{font-size:22px; margin-bottom:12px; color:var(--cyan); letter-spacing:2px;
+    text-shadow:0 0 12px rgba(0,240,255,.5);}
+  .panel table{width:100%; border-collapse:collapse; font-size:13px;}
+  .panel th,.panel td{border:1px solid rgba(0,240,255,.18); padding:6px 8px;}
+  .panel th{background:rgba(0,240,255,.10); color:var(--cyan);}
+  .tip{font-size:13px; color:#9fb6d9; line-height:1.9;}
+
+  #screen-intro .lvl-name{font-size:56px; font-weight:900; letter-spacing:3px; min-height:70px;
+    background:linear-gradient(90deg,#00ffff,#8b5cf6,#ec4899); -webkit-background-clip:text;
+    background-clip:text; color:transparent; text-shadow:0 0 26px rgba(0,240,255,.5);
+    overflow:hidden; white-space:nowrap; border-right:3px solid #00ffff;}
+  .lvl-tier{font-size:18px; color:var(--yellow); margin:10px 0; letter-spacing:2px;}
+
+  .opt{display:flex; justify-content:space-between; align-items:center; gap:18px;
+    padding:9px 4px; border-bottom:1px solid rgba(0,240,255,.12); font-size:15px;}
+  .switch{position:relative; width:52px; height:26px; cursor:pointer;}
+  .switch input{opacity:0; width:0; height:0;}
+  .slider{position:absolute; inset:0; background:#1a2740; border-radius:26px;
+    transition:.2s; border:1px solid var(--border);}
+  .slider::before{content:""; position:absolute; width:20px; height:20px; left:3px; top:2px;
+    background:#9fb6d9; border-radius:50%; transition:.2s;}
+  .switch input:checked + .slider{background:rgba(0,240,255,.25);}
+  .switch input:checked + .slider::before{transform:translateX(26px); background:var(--cyan);
+    box-shadow:0 0 10px var(--cyan);}
+  select{background:#0c1428;color:#EAF6FF;border:1px solid var(--border);padding:4px;border-radius:4px;font-family:inherit;}
+
+  .skill-node{border:1px solid var(--border); border-radius:8px; padding:8px 12px; margin:6px 0;
+    cursor:pointer; display:flex; justify-content:space-between; gap:10px; align-items:center;}
+  .skill-node.owned{border-color:var(--green); box-shadow:0 0 12px rgba(46,255,138,.4);}
+  .skill-node:hover{border-color:var(--cyan);}
+  .ach-head{display:flex; justify-content:space-between; align-items:baseline; padding:4px 4px 12px;
+    font-size:16px; letter-spacing:1px; border-bottom:1px solid rgba(0,240,255,.22); margin-bottom:12px;}
+  .ach-grid{display:grid; grid-template-columns:1fr 1fr; gap:8px 14px;}
+  .ach-item{display:flex; flex-direction:column; align-items:flex-start; gap:3px; padding:9px 12px;
+    border:1px solid rgba(0,240,255,.14); border-radius:6px; font-size:13px; background:rgba(0,240,255,.04);}
+  .ach-item.locked{opacity:.5;}
+  .ach-name{font-size:14px;}
+  .ach-reward{align-self:flex-end; font-size:12px;}
+  .muted{color:#7f93b3; font-size:13px;}
+  .gold{color:var(--yellow);}
+  .cyan{color:var(--cyan);}
+  .hint{position:absolute; bottom:14px; width:100%; text-align:center; font-size:13px;
+    color:#5f769b; letter-spacing:2px;}
+
+  /* Boss 过场 */
+  #screen-boss .boss-name{font-size:54px; font-weight:900; letter-spacing:3px; color:var(--red);
+    text-shadow:0 0 30px rgba(255,46,46,.8); animation:bossPulse 1s ease-in-out infinite;}
+  @keyframes bossPulse{0%,100%{transform:scale(1);opacity:1;}50%{transform:scale(1.06);opacity:.85;}}
+  .boss-warning{font-size:20px; letter-spacing:8px; color:var(--yellow); margin:10px 0;
+    animation:blink .5s steps(2) infinite;}
+  @keyframes blink{50%{opacity:.2;}}
+  .boss-taunt{font-size:18px; color:#ffb0b0; margin-top:8px;}
+
+  /* 成就/星级 toast */
+  #toast{position:absolute; top:110px; left:50%; transform:translateX(-50%); z-index:40;
+    padding:10px 22px; background:rgba(12,20,40,.92); border:1px solid var(--yellow);
+    border-radius:8px; color:var(--yellow); font-size:16px; letter-spacing:2px; display:none;
+    box-shadow:0 0 20px rgba(255,214,10,.4); text-align:center;}
+  @keyframes titleGlow{0%,100%{filter:drop-shadow(0 0 12px rgba(0,240,255,.35));}50%{filter:drop-shadow(0 0 30px rgba(255,46,196,.5));}}
+  #tutorial-tip{position:absolute; bottom:60px; left:50%; transform:translateX(-50%); z-index:30;
+    padding:10px 22px; background:rgba(12,20,40,.92); border:1px solid var(--cyan);
+    border-radius:8px; color:var(--cyan); font-size:16px; letter-spacing:1px; display:none;
+    box-shadow:0 0 16px rgba(0,240,255,.35);}
+  #btn-sound-quick{position:absolute; top:18px; right:22px; z-index:50; width:42px; height:42px;
+    border-radius:50%; border:1px solid var(--border); background:rgba(12,20,40,.92); color:#EAF6FF;
+    font-size:20px; cursor:pointer; box-shadow:0 0 12px rgba(0,240,255,.3);}
+  #btn-sound-quick:hover{border-color:var(--cyan); box-shadow:0 0 18px rgba(0,240,255,.55);}
+  #btn-fire{position:absolute; right:26px; bottom:22px; z-index:50; width:104px; height:104px;
+    border-radius:50%; border:3px solid rgba(255,140,60,.9); cursor:pointer; color:#fff;
+    font-family:inherit; font-size:22px; font-weight:900; letter-spacing:2px;
+    background:radial-gradient(circle at 35% 30%, #ff7a3c, #c02712 70%);
+    box-shadow:0 0 26px rgba(255,110,40,.65), inset 0 0 14px rgba(255,200,120,.5);
+    text-shadow:0 0 8px rgba(255,255,255,.6); display:none; user-select:none; touch-action:none;}
+  #btn-fire:active{transform:scale(.94);}
+  .mode-hint{font-size:15px; color:#9fb6d9; letter-spacing:4px; margin-bottom:22px;}
+  .mode-cards{display:flex; gap:18px; justify-content:center; align-items:stretch;}
+  .mode-card{width:220px; padding:14px; border:1px solid var(--border); border-radius:12px;
+    background:var(--panel); cursor:pointer; text-align:center; transition:.18s;
+    display:flex; flex-direction:column; gap:7px;}
+  .mode-card:hover{border-color:var(--cyan); box-shadow:0 0 22px rgba(0,240,255,.45); transform:translateY(-4px);}
+  .mode-preview{height:92px; border-radius:8px; display:flex; align-items:center; justify-content:center;
+    font-size:42px; border:1px solid rgba(255,255,255,.12); text-shadow:0 0 12px rgba(255,255,255,.5);}
+  .mode-name{font-size:19px; font-weight:700; letter-spacing:1px; color:#EAF6FF;}
+  .mode-diff{font-size:13px; color:var(--yellow);}
+  .mode-stars{font-size:15px; letter-spacing:2px;}
+  .mode-goal{font-size:12px; color:#9fb6d9;}
+  .brand-lty{position:absolute; top:12px; left:16px; z-index:60; font-size:20px; font-weight:900;
+    letter-spacing:2px; color:rgba(0,240,255,.75); text-shadow:0 0 12px rgba(0,240,255,.65);}
+  #btn-pause-quick{position:absolute; top:18px; right:72px; z-index:50; width:42px; height:42px;
+    border-radius:50%; border:1px solid var(--border); background:rgba(12,20,40,.92); color:#EAF6FF;
+    font-size:18px; cursor:pointer; box-shadow:0 0 12px rgba(0,240,255,.3); display:none;}
+  #btn-pause-quick:hover{border-color:var(--cyan); box-shadow:0 0 18px rgba(0,240,255,.55);}
+  .title-divider{width:260px; height:2px; margin:18px auto 6px;
+    background:linear-gradient(90deg,transparent,#00f0ff,#ff2ec4,transparent);
+    box-shadow:0 0 12px rgba(0,240,255,.6);}
+  /* 触屏控件（手机） */
+  #touch-ui{position:fixed; inset:0; z-index:70; pointer-events:none; display:none;}
+  #touch-ui.on{display:block;}
+  #dpad{position:absolute; left:16px; bottom:16px; display:grid;
+    grid-template-columns:repeat(3,60px); grid-template-rows:repeat(3,60px); gap:4px; pointer-events:auto;}
+  .dbtn{background:rgba(12,20,40,.72); border:1px solid rgba(0,240,255,.45); border-radius:10px;
+    color:#EAF6FF; font-size:22px; cursor:pointer; user-select:none; touch-action:none;}
+  .dbtn:active{background:rgba(0,240,255,.32);}
+  .dbtn[data-key="KeyW"]{grid-column:2; grid-row:1;}
+  .dbtn[data-key="KeyA"]{grid-column:1; grid-row:2;}
+  .dbtn[data-key="KeyS"]{grid-column:2; grid-row:3;}
+  .dbtn[data-key="KeyD"]{grid-column:3; grid-row:2;}
+  #touch-fire{position:absolute; right:20px; bottom:24px; width:110px; height:110px; border-radius:50%;
+    border:3px solid rgba(255,140,60,.9); background:radial-gradient(circle at 35% 30%,#ff7a3c,#c02712 70%);
+    color:#fff; font-size:22px; font-weight:900; letter-spacing:2px;
+    box-shadow:0 0 24px rgba(255,110,40,.6); pointer-events:auto; user-select:none; touch-action:none;}
+  #ult-btns{position:absolute; right:22px; bottom:150px; display:flex; flex-direction:column; gap:8px; pointer-events:auto;}
+  .ubtn{padding:8px 14px; border-radius:8px; border:1px solid rgba(0,240,255,.45);
+    background:rgba(12,20,40,.72); color:#EAF6FF; font-size:13px; cursor:pointer; user-select:none; touch-action:none;}
+  #touch-pause{position:absolute; top:16px; right:16px; width:46px; height:46px; border-radius:50%;
+    border:1px solid var(--border); background:rgba(12,20,40,.9); color:#EAF6FF; font-size:18px;
+    cursor:pointer; pointer-events:auto; user-select:none; touch-action:none;}
+</style>
+  <script defer src="./assets/index-Dt3CuO46.js"></script>
+</head>
+<body>
+<div id="wrap">
+  <canvas id="game" width="1280" height="720"></canvas>
+  <button id="btn-sound-quick" title="音效/音乐开关">🔊</button>
+  <button id="btn-fire" title="按住开火">开火</button>
+  <button id="btn-pause-quick" title="暂停">⏸</button>
+  <div class="brand-lty">LTY</div>
+
+  <!-- 主菜单 -->
+  <div class="screen active" id="screen-title">
+    <div class="neon-title">TANK BATTLE</div>
+    <div class="subtitle">科技风暴 · 坦克大战</div>
+    <div class="title-divider"></div>
+    <button class="btn" data-go="mode">开始游戏</button>
+    <button class="btn" data-go="shop">商店</button>
+    <button class="btn" data-go="skill">技能树</button>
+    <button class="btn" data-go="achievements">成就</button>
+    <button class="btn" data-go="leaderboard">排行榜</button>
+    <button class="btn" data-go="settings">设置</button>
+    <button class="btn" data-go="guide">操作指南</button>
+    <div class="tip" style="margin-top:12px;">金币 <span class="gold" id="title-coins">0</span> ｜ 技能点 <span class="cyan" id="title-sp">0</span></div>
+  </div>
+
+  <!-- 模式选择 -->
+  <div class="screen" id="screen-mode">
+    <div class="neon-title">坦克大战</div>
+    <div class="subtitle" style="margin-bottom:4px;">LTY 编年史</div>
+    <div class="mode-hint">选择模式开始游戏</div>
+    <div class="mode-cards">
+      <div class="mode-card" data-mode="single">
+        <div class="mode-preview" style="background:linear-gradient(135deg,#00f0ff,#8b5cf6);">🚀</div>
+        <div class="mode-name">单人作战</div>
+        <div class="mode-diff">15 关 · 普通</div>
+        <div class="mode-stars">⭐⭐⭐</div>
+        <div class="mode-goal">目标：通关 15 关</div>
+      </div>
+      <div class="mode-card" data-mode="coop">
+        <div class="mode-preview" style="background:linear-gradient(135deg,#2eff8a,#00f0ff);">🤝</div>
+        <div class="mode-name">双人协作</div>
+        <div class="mode-diff">合作 · 困难</div>
+        <div class="mode-stars">⭐⭐</div>
+        <div class="mode-goal">目标：合作通关</div>
+      </div>
+      <div class="mode-card" data-mode="endless">
+        <div class="mode-preview" style="background:linear-gradient(135deg,#7fb4ff,#00f0ff);">♾️</div>
+        <div class="mode-name">无尽模式</div>
+        <div class="mode-diff">波次递增 · 无尽</div>
+        <div class="mode-stars">⭐</div>
+        <div class="mode-goal">目标：冲击高分</div>
+      </div>
+      <div class="mode-card" data-mode="maze">
+        <div class="mode-preview" style="background:linear-gradient(135deg,#ff2ec4,#8b5cf6);">🌀</div>
+        <div class="mode-name">迷宫模式</div>
+        <div class="mode-diff">迷宫 · 炼狱</div>
+        <div class="mode-stars">⭐⭐</div>
+        <div class="mode-goal">目标：寻找钥匙</div>
+      </div>
+    </div>
+    <button class="btn small" data-back="title" style="margin-top:24px;">返回</button>
+  </div>
+
+  <!-- 商店 -->
+  <div class="screen" id="screen-shop">
+    <div class="panel">
+      <h2>金币商店</h2>
+      <div class="tip" style="margin-bottom:10px;">持有金币：<span class="gold" id="shop-coins">0</span></div>
+      <table id="shop-table"></table>
+      <div class="row" style="margin-top:12px;"><button class="btn small" data-back="title">返回</button></div>
+    </div>
+  </div>
+
+  <!-- 技能树 -->
+  <div class="screen" id="screen-skill">
+    <div class="panel">
+      <h2>技能树（攻击 / 防御 / 辅助）</h2>
+      <div class="tip" style="margin-bottom:10px;">技能点：<span class="cyan" id="skill-sp">0</span>
+        <span style="float:right;">重置费用 500 金币</span></div>
+      <div id="skill-tree"></div>
+      <div class="row" style="margin-top:12px;">
+        <button class="btn small" id="btn-reset-skill">重置技能（500 金币）</button>
+        <button class="btn small" data-back="title">返回</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 成就 -->
+  <div class="screen" id="screen-achievements">
+    <div class="panel">
+      <h2>成就系统</h2>
+      <div id="ach-list"></div>
+      <div class="row" style="margin-top:12px;"><button class="btn small" data-back="title">返回</button></div>
+    </div>
+  </div>
+
+  <!-- 设置 -->
+  <div class="screen" id="screen-settings">
+    <div class="panel" style="min-width:440px;">
+      <h2>设置</h2>
+      <div class="opt">难度 <select id="set-difficulty">
+        <option value="easy">简单</option><option value="normal" selected>普通</option><option value="hard">困难</option></select></div>
+      <div class="opt">音效开关 <label class="switch"><input type="checkbox" id="set-sound" checked><span class="slider"></span></label></div>
+      <div class="opt">背景音乐 <label class="switch"><input type="checkbox" id="set-music" checked><span class="slider"></span></label></div>
+      <div class="opt">震动（屏幕抖动）<label class="switch"><input type="checkbox" id="set-shake" checked><span class="slider"></span></label></div>
+      <div class="opt">字体颜色渐变 <label class="switch"><input type="checkbox" id="set-gradient" checked><span class="slider"></span></label></div>
+      <div class="opt">动态难度 DDA <label class="switch"><input type="checkbox" id="set-dda" checked><span class="slider"></span></label></div>
+      <div class="opt">嘲讽频率 <select id="set-taunt">
+        <option value="low">低</option><option value="mid" selected>中</option><option value="high">高</option><option value="chatty">话痨</option></select></div>
+      <div class="row" style="margin-top:14px;"><button class="btn small" data-back="title">返回</button></div>
+    </div>
+  </div>
+
+  <!-- 操作指南 -->
+  <div class="screen" id="screen-guide">
+    <div class="panel">
+      <h2>操作指南</h2>
+      <div class="tip">
+        <b>目标</b>：保护底部基地（鹰旗），歼灭全部敌军或击败 Boss。<br><br>
+        <b>玩家1</b>：WASD 移动｜空格 射击｜Q 黑洞｜E 护盾｜R 时间停止<br>
+        <b>玩家2</b>：方向键 移动｜回车/0 射击｜7 黑洞｜8 护盾｜9 时间停止<br><br>
+        <b>双人</b>：队友倒下后靠近可复活；Boss 会优先攻击仇恨最高的玩家。<br>
+        <b>迷宫模式</b>：找到钥匙 → 开启出口 → 击败守关 Boss。<br><br>
+        <b>规则</b>：命中/击杀积攒能量释放大招；关卡分 <span class="gold">T1~T4</span> 难度梯度，支持简单/普通/困难三档。<br><br>
+        <b>地形</b>：🧱砖墙可破｜🔩钢墙不可破｜🌊水域不可过｜🌿草丛隐藏｜❄️冰面打滑｜🔑钥匙｜🚪出口｜📦宝箱
+      </div>
+      <div class="row" style="margin-top:14px;"><button class="btn small" data-back="title">返回</button></div>
+    </div>
+  </div>
+
+  <!-- 关卡 Intro -->
+  <div class="screen" id="screen-intro">
+    <div class="lvl-name" id="intro-name"></div>
+    <div class="lvl-tier" id="intro-tier"></div>
+    <div class="tip" id="intro-goal" style="font-size:16px;"></div>
+  </div>
+
+  <!-- Boss 过场 -->
+  <div class="screen" id="screen-boss">
+    <div class="boss-warning">⚠ WARNING · BOSS INCOMING ⚠</div>
+    <div class="boss-name" id="boss-name"></div>
+    <div class="boss-taunt" id="boss-taunt"></div>
+  </div>
+
+  <!-- Boss 击破横幅 -->
+  <div class="screen" id="screen-boss-down">
+    <div class="boss-name" style="color:var(--yellow); text-shadow:0 0 30px rgba(255,214,10,.8);">BOSS 击破！</div>
+    <div class="boss-taunt" id="boss-down-name"></div>
+  </div>
+
+  <!-- 暂停 -->
+  <div class="screen" id="screen-pause">
+    <div class="neon-title" style="font-size:40px;">已暂停</div>
+    <button class="btn" id="btn-resume">继续</button>
+    <button class="btn" id="btn-restart">重新开始</button>
+    <button class="btn danger" id="btn-quit">返回主菜单</button>
+  </div>
+
+  <!-- 过关 -->
+  <div class="screen" id="screen-clear">
+    <div class="neon-title" style="font-size:40px;" id="clear-title">过关！</div>
+    <div class="tip" id="clear-stars" style="font-size:24px; letter-spacing:6px;"></div>
+    <div class="tip" id="clear-stats" style="font-size:16px;"></div>
+    <div class="row"><button class="btn" id="btn-next">下一关</button><button class="btn small" id="btn-clear-menu">主菜单</button></div>
+  </div>
+
+  <!-- 失败 -->
+  <div class="screen" id="screen-over">
+    <div class="neon-title" style="font-size:40px; background:linear-gradient(90deg,#ff2e2e,#f97316,#ff2e2e); -webkit-background-clip:text; background-clip:text; color:transparent;">任务失败</div>
+    <div class="tip" id="over-stats" style="font-size:16px;"></div>
+    <div class="row"><button class="btn" id="btn-retry">重试</button><button class="btn small" id="btn-over-menu">主菜单</button></div>
+  </div>
+
+  <!-- 排行榜 -->
+  <div class="screen" id="screen-leaderboard">
+    <div class="panel" style="min-width:420px;">
+      <h2>🏆 无尽模式排行榜</h2>
+      <div id="lb-list"></div>
+      <div class="row" style="margin-top:12px;"><button class="btn small" data-back="title">返回</button></div>
+    </div>
+  </div>
+
+  <!-- 局内商店 -->
+  <div class="screen" id="screen-ingame">
+    <div class="panel" style="min-width:380px;">
+      <h2>🛒 局内商店</h2>
+      <div class="tip" style="margin-bottom:8px;">金币：<span class="gold" id="ingame-coins">0</span></div>
+      <div id="ingame-items"></div>
+      <div class="row" style="margin-top:12px;"><button class="btn small" id="btn-ingame-close">关闭（B）</button></div>
+    </div>
+  </div>
+
+  <div id="tutorial-tip"></div>
+  <div id="toast"></div>
+  <div class="hint">ESC 暂停 ｜ B 局内商店 ｜ 大招 Q/E/R/T/Y</div>
+</div>
+
+  <div id="touch-ui">
+    <button id="touch-pause" title="暂停">⏸</button>
+    <div id="dpad">
+      <button class="dbtn" data-key="KeyW">▲</button>
+      <button class="dbtn" data-key="KeyA">◀</button>
+      <button class="dbtn" data-key="KeyS">▼</button>
+      <button class="dbtn" data-key="KeyD">▶</button>
+    </div>
+    <button id="touch-fire">开火</button>
+    <div id="ult-btns">
+      <button class="ubtn" data-key="KeyQ">黑洞</button>
+      <button class="ubtn" data-key="KeyE">护盾</button>
+      <button class="ubtn" data-key="KeyR">时停</button>
+      <button class="ubtn" data-key="KeyT">轰炸</button>
+      <button class="ubtn" data-key="KeyY">狂暴</button>
+    </div>
+  </div>
+
+</body>
+</html>
